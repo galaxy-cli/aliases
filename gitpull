@@ -23,7 +23,7 @@ case "$1" in
             "xclone"
             "countd"
             "ftts"
-            "mpv3"
+            "mtts"
             "apex"
             "ytd"
             "earnings"
