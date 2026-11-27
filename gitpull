@@ -1,48 +1,82 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -u
 
-case "$1" in
-    --pull)
-        shift
-        # Loop through immediate subdirectories
-        for d in */; do
-            if [ -d "$d/.git" ]; then
-                echo "--- Updating $d ---"
-                # -C tells git to run as if it were inside that directory
-                git -C "$d" pull "$@"
+CODE_DIR="${GITALL_DIR:-$HOME/Code}"
+OWNER="galaxy-cli"
+
+REPOS=(
+    "brief"
+    "circuit"
+    "check"
+    "aliases"
+    "xclone"
+    "countd"
+    "festival-tts-ftts"
+    "festival-tts-mtts"
+    "festival-tts-engine"
+    "apex"
+    "ytd"
+    "earnings"
+    "pdftompv"
+    "hardening"
+    "routine"
+    "lean"
+)
+
+usage() {
+    echo "Usage: gitall [--dir PATH] --pull [git pull args] | gitall [--dir PATH] --clone"
+    exit 1
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --dir)
+            [[ -n "${2:-}" ]] || usage
+            CODE_DIR="$2"
+            shift 2
+            ;;
+        --pull)
+            shift
+            mkdir -p "$CODE_DIR"
+            failed=()
+            for d in "$CODE_DIR"/*/; do
+                [[ -d "$d" ]] || continue
+                if [[ -d "$d/.git" ]]; then
+                    echo "=== Updating $(basename "$d") ==="
+                    if ! git -C "$d" pull "$@"; then
+                        failed+=("$(basename "$d")")
+                    fi
+                fi
+            done
+            if [[ ${#failed[@]} -gt 0 ]]; then
+                echo ""
+                echo "Issues in: ${failed[*]}"
+                exit 1
             fi
-        done
-        ;;
-    --clone)
-        shift
-        # Define your standard repos here
-        REPOS=(
-            "brief"
-            "circuit"
-            "check"
-            "aliases"
-            "xclone"
-            "countd"
-            "festival-tts-ftts"
-            "festival-tts-mtts"
-            "festival-tts-engine"
-            "apex"
-            "ytd"
-            "earnings"
-            "pdftompv"
-            "hardening"
-            "routine"
-            "lean"
-        )
+            exit 0
+            ;;
+        --clone)
+            shift
+            command -v gh >/dev/null 2>&1 || {
+                echo "Error: gh CLI is required for --clone"
+                exit 1
+            }
+            mkdir -p "$CODE_DIR"
+            cd "$CODE_DIR" || exit 1
+            for repo in "${REPOS[@]}"; do
+                if [[ -d "$repo/.git" ]]; then
+                    echo "Skipping $repo (already exists)"
+                else
+                    echo "=== Cloning $OWNER/$repo ==="
+                    gh repo clone "$OWNER/$repo" "$@"
+                fi
+            done
+            exit 0
+            ;;
+        *)
+            usage
+            ;;
+    esac
+done
 
-        mkdir -p ~/Code
-        cd ~/Code || exit
-
-        for repo in "${REPOS[@]}"; do
-            gh repo clone galaxy-cli/"$repo"
-        done
-        ;;
-    *)
-        echo "Usage: gitall --pull [git args] | gitall --clone"
-        exit 1
-        ;;
-esac
+usage
