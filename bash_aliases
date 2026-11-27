@@ -1,16 +1,7 @@
 #!/bin/bash
 
-# ~/.bash_aliases
-cat << 'EOF' >> ~/.bash_aliases
-
 # aliases
 alias aliases="nano ~/.bash_aliases && source ~/.bash_aliases"
-
-# go
-go() {
-    cd ~/"$1" 2>/dev/null || cd ~
-    ls --color=auto
-}
 
 # news
 news() {
