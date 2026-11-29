@@ -14,11 +14,10 @@ REPOS=(
     "festival-tts-ftts"
     "festival-tts-mtts"
     "festival-tts-engine"
-    "apex"
     "ytd"
     "earnings"
     "pdftompv"
-    "hardening"
+    "harden"
     "routine"
     "lean"
 )
