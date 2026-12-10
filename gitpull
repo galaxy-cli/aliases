@@ -17,7 +17,7 @@ REPOS=(
     "ytd"
     "earnings"
     "pdftompv"
-    "harden"
+    "hardened"
     "routine"
     "lean"
 )
