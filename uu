@@ -1,41 +1,35 @@
 #!/bin/bash
-
-if ! command -v sudo >/dev/null 2>&1; then
-    echo "[!] 'sudo' is required but was not found on this system." >&2
-    exit 1
-fi
+set -o pipefail
 
 if [ "$EUID" -ne 0 ]; then
-    exec sudo "$0" "$@"
+    command -v sudo >/dev/null 2>&1 || {
+        echo "[!] 'sudo' is required but was not found on this system." >&2
+        exit 1
+    }
+    exec sudo -- "$0" "$@"
 fi
 
 cleanup() {
     echo -e "\n[!] Interrupted. Finishing any pending dpkg configuration..."
-    dpkg --configure -a 2>/dev/null
+    DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
     exit 130
 }
 trap cleanup INT TERM
 
-LOCK_OPTS=(-o DPkg::Lock::Timeout=60)
-UPGRADE_OPTS=(-o APT::Get::Always-Include-Phased-Updates=true)
-
 had_errors=0
 
 echo "[1/4] Refreshing package lists..."
-if ! apt-get update; then
-    echo "[!] Update failed." >&2
-    exit 1
-fi
+apt-get update -o DPkg::Lock::Timeout=60 || had_errors=1
 
 echo "[2/4] Installing updates..."
 if DEBIAN_FRONTEND=noninteractive apt-get dist-upgrade -y \
-    "${LOCK_OPTS[@]}" \
-    "${UPGRADE_OPTS[@]}" \
+    -o DPkg::Lock::Timeout=60 \
+    -o APT::Get::Always-Include-Phased-Updates=true \
     -o Dpkg::Options::="--force-confdef" \
     -o Dpkg::Options::="--force-confold"; then
     echo "[3/4] Cleaning up old packages..."
-    apt-get autoremove -y "${LOCK_OPTS[@]}" || had_errors=1
-    apt-get autoclean "${LOCK_OPTS[@]}" || had_errors=1
+    apt-get autoremove -y -o DPkg::Lock::Timeout=60 || had_errors=1
+    apt-get autoclean -o DPkg::Lock::Timeout=60 || had_errors=1
 else
     echo "[!] Upgrade failed." >&2
     had_errors=1
@@ -45,15 +39,18 @@ if command -v flatpak >/dev/null 2>&1; then
     echo "[4/4] Updating Flatpaks..."
     flatpak update -y --system || had_errors=1
 
-    if [ -n "$SUDO_USER" ]; then
-        sudo -u "$SUDO_USER" env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND \
-            flatpak update -y --user || had_errors=1
+    if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+        uid="$(id -u "$SUDO_USER" 2>/dev/null || true)"
+        runtime_opt=()
+        [ -n "$uid" ] && [ -d "/run/user/$uid" ] && runtime_opt=("XDG_RUNTIME_DIR=/run/user/$uid")
+        sudo -u "$SUDO_USER" env "${runtime_opt[@]}" flatpak update -y --user || had_errors=1
     fi
 fi
 
-if [ "$had_errors" -eq 1 ]; then
+if [ "$had_errors" -ne 0 ]; then
     echo "Finished with errors." >&2
     exit 1
 fi
 
+[ -f /var/run/reboot-required ] && echo "[i] A system reboot is required to finish applying updates."
 echo "Finished successfully."
