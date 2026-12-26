@@ -2,7 +2,6 @@
 
 ## Shell Integration (`.bash_aliases`)
 - `aliases`: Quick-access command to edit your shortcut list and immediately refresh your terminal settings.
-- `go`: A navigation helper that jumps to folders inside ~/Code and automatically lists files upon arrival.
 
 ## Standalone Scripts (`~/.local/bin`)
 - `uu`: A safety-first update script for apt and flatpak. It handles root permissions automatically, prevents "half-installed" breakages if interrupted with CTRL+C, and waits for system locks.
